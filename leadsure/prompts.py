@@ -60,3 +60,27 @@ FAQs:
 {faqs}
 Never discuss: {", ".join(cfg.never_say)}
 """
+
+
+def build_outbound_instructions(cfg: ClientConfig, call: dict) -> str:
+    """Instructions for calling a lead back. `call` is the dispatch metadata."""
+    base = build_instructions(cfg, None)
+    name = call.get("lead_name") or "the customer"
+    need = call.get("lead_need") or "our services"
+    source = call.get("lead_source") or "our website"
+    retry = (
+        f"This is follow-up attempt {call.get('attempt', 0) + 1}; don't mention earlier missed calls unless they do."
+        if call.get("attempt") else "They enquired only a few minutes ago, so they expect a call."
+    )
+    return base + f"""
+
+THIS IS AN OUTBOUND CALL (you are calling them)
+- You are calling {name}, who enquired about {need} through {source}. {retry}
+- You have already asked if you're speaking with {name}. Once confirmed, say why you're calling in one line,
+  then ask if now is a good time. Respect their time: be brief and warm.
+- Goal: understand their need and book an appointment if they want one.
+- If it's a bad time: ask when to call back and use schedule_call_later.
+- If they're not interested: thank them politely, call mark_not_interested, say goodbye, then end_call.
+- If it's the wrong person or number: apologise, call mark_wrong_number, then end_call.
+- Never pressure. If they ask how you got their number, say they submitted an enquiry via {source}.
+"""

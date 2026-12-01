@@ -30,6 +30,9 @@
     {"q": "Emergency", "a": "For severe pain or swelling, we keep two emergency slots every day."}
   ],
   "never_say": ["medical diagnoses", "discounts that are not listed", "prices that are not listed"],
+  "outbound_hours": ["10:00", "19:00"],
+  "outbound_days": ["mon", "tue", "wed", "thu", "fri", "sat"],
+  "max_followup_attempts": 4,
   "human_transfer_number": "+919800000000",
   "owner_whatsapp": "+919800000000"
 }

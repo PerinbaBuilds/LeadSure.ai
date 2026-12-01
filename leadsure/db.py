@@ -63,6 +63,19 @@ CREATE TABLE IF NOT EXISTS outbox (
     status TEXT NOT NULL DEFAULT 'pending',
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS followups (
+    id TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    lead_id TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    purpose TEXT NOT NULL,
+    due_at TEXT NOT NULL,
+    attempt INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    last_result TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_followups_due ON followups (status, due_at);
 CREATE TABLE IF NOT EXISTS callbacks (
     id TEXT PRIMARY KEY,
     client_id TEXT NOT NULL,
@@ -89,14 +102,25 @@ def connect():
         conn.close()
 
 
+LEAD_COLUMNS = {
+    "source": "TEXT",
+    "consent": "INTEGER NOT NULL DEFAULT 0",
+    "do_not_call": "INTEGER NOT NULL DEFAULT 0",
+}
+
+
 def init_db() -> None:
     with connect() as c:
         c.executescript(SCHEMA)
+        existing = {r["name"] for r in c.execute("PRAGMA table_info(leads)")}
+        for col, ddl in LEAD_COLUMNS.items():
+            if col not in existing:
+                c.execute(f"ALTER TABLE leads ADD COLUMN {col} {ddl}")
 
 
 def upsert_lead(client_id: str, phone: str, **fields) -> str:
     """Create or update the caller's lead. One lead per phone number per client."""
-    fields = {k: v for k, v in fields.items() if v}
+    fields = {k: v for k, v in fields.items() if v is not None and v != ""}
     with connect() as c:
         row = c.execute(
             "SELECT id FROM leads WHERE client_id=? AND phone=?", (client_id, phone)
@@ -110,13 +134,11 @@ def upsert_lead(client_id: str, phone: str, **fields) -> str:
                 )
             return row["id"]
         lead_id = uuid.uuid4().hex[:12]
+        cols = {"id": lead_id, "client_id": client_id, "phone": phone, **fields,
+                "created_at": now_iso(), "updated_at": now_iso()}
         c.execute(
-            "INSERT INTO leads (id, client_id, phone, name, need, urgency, score, created_at, updated_at)"
-            " VALUES (?,?,?,?,?,?,?,?,?)",
-            (
-                lead_id, client_id, phone, fields.get("name"), fields.get("need"),
-                fields.get("urgency"), fields.get("score"), now_iso(), now_iso(),
-            ),
+            f"INSERT INTO leads ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+            tuple(cols.values()),
         )
         return lead_id
 
@@ -215,3 +237,62 @@ def create_callback(client_id: str, phone: str | None, reason: str) -> str:
             (cb_id, client_id, phone, reason, now_iso()),
         )
     return cb_id
+
+
+# --- follow-ups (outbound) -------------------------------------------------
+
+def schedule_followup(client_id: str, lead_id: str, phone: str, purpose: str, due_at: str, attempt: int = 0) -> str:
+    """One open follow-up per lead: a new schedule replaces any pending one."""
+    fid = uuid.uuid4().hex[:12]
+    with connect() as c:
+        c.execute(
+            "UPDATE followups SET status='superseded' WHERE lead_id=? AND status IN ('pending','dialing')",
+            (lead_id,),
+        )
+        c.execute(
+            "INSERT INTO followups (id, client_id, lead_id, phone, purpose, due_at, attempt, created_at)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (fid, client_id, lead_id, phone, purpose, due_at, attempt, now_iso()),
+        )
+    return fid
+
+
+def claim_due_followups(now_utc: str, limit: int = 5) -> list[dict]:
+    """Atomically move due follow-ups to 'dialing' so two workers never dial the same lead."""
+    with connect() as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT * FROM followups WHERE status='pending' AND due_at<=? ORDER BY due_at LIMIT ?",
+            (now_utc, limit),
+        )]
+        claimed = []
+        for r in rows:
+            cur = c.execute(
+                "UPDATE followups SET status='dialing' WHERE id=? AND status='pending'", (r["id"],)
+            )
+            if cur.rowcount:
+                claimed.append(r)
+        return claimed
+
+
+def get_followup(fid: str) -> dict | None:
+    with connect() as c:
+        row = c.execute("SELECT * FROM followups WHERE id=?", (fid,)).fetchone()
+        return dict(row) if row else None
+
+
+def close_followup(fid: str, result: str) -> None:
+    with connect() as c:
+        c.execute("UPDATE followups SET status='done', last_result=? WHERE id=?", (result, fid))
+
+
+def get_lead_by_id(lead_id: str) -> dict | None:
+    with connect() as c:
+        row = c.execute("SELECT * FROM leads WHERE id=?", (lead_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def has_booking(lead_id: str) -> bool:
+    with connect() as c:
+        return c.execute(
+            "SELECT 1 FROM bookings WHERE lead_id=? AND status='confirmed' LIMIT 1", (lead_id,)
+        ).fetchone() is not None

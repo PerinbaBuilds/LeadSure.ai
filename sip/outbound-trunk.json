@@ -1,0 +1,9 @@
+{
+  "trunk": {
+    "name": "LeadSure outbound",
+    "address": "sip.your-provider.example",
+    "numbers": ["+91XXXXXXXXXX"],
+    "auth_username": "YOUR_SIP_USERNAME",
+    "auth_password": "YOUR_SIP_PASSWORD"
+  }
+}

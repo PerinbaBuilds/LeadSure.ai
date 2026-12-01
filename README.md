@@ -83,12 +83,46 @@ Caller ─► Indian number (Exotel/Plivo/Vobiz) ─SIP─► LiveKit Cloud ─�
 - **Greeting:** `session.say()` plays the greeting instantly with no model delay. Keep it under 3 seconds.
 - **Weekly QA:** check calls with `qa_score < 7` or any `qa_flags`, fix `prompts.py` or the client config, and re-test.
 
-## Next steps (v1)
+## v1: outbound callbacks and follow-ups
 
-1. Google Calendar sync (replace the local slot engine's source of truth, or mirror bookings into it)
-2. Outbound: 60-second callbacks for web and ad leads, plus follow-up sequences
-3. Owner dashboard (calls, recordings, transcripts, ROI)
-4. Postgres instead of SQLite once you have more than one client in production
-5. Per-client voice, greeting and language defaults
+A lead fills a form (website, Meta lead ad via Zapier/Make/n8n) → `POST /webhooks/lead` → the agent calls them back within about a minute, inside calling hours.
 
-Before outbound or cold calling, check TRAI's telemarketing rules (DLT registration and DND scrubbing). Always tell callers the call may be recorded.
+```
+form/ad ─► server.py (webhook) ─► followups table ─► scripts/dialer_worker.py ─► LiveKit dispatch
+                                                                                    │
+                     agent.py (outbound mode): dial → answering-machine detection → talk/book
+                                                                                    │
+                      result → followups.record_result() → retry or stop
+```
+
+| Rule | Behaviour |
+|---|---|
+| Consent | Only leads with `"consent": true` are called. Without it the lead is saved but not called. |
+| Calling window | `outbound_hours` and `outbound_days` in the client config (default Mon–Sat, 10:00–19:00). Out-of-hours leads are called at the next opening. |
+| Retries | No answer, busy or voicemail → +15 min → +2 h → next day 11:00. Max `max_followup_attempts` (default 4). |
+| Stops | Booked, not interested, wrong number, or do-not-call → never called again |
+| Voicemail | One short message, then hang up and schedule a retry |
+| "Call me later" | The agent schedules that exact time with `schedule_call_later` |
+| No double dialling | Follow-ups are claimed atomically, and each lead has only one open follow-up |
+
+**Setup**
+```bash
+lk sip outbound create sip/outbound-trunk.json      # put the returned ID in SIP_OUTBOUND_TRUNK_ID
+uvicorn server:app --host 0.0.0.0 --port 8080        # lead intake
+python -m scripts.dialer_worker                      # places due calls
+```
+Test the webhook:
+```bash
+curl -X POST localhost:8080/webhooks/lead -H "X-LeadSure-Key: $LEADSURE_WEBHOOK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"phone":"+919812345678","name":"Ravi","need":"Teeth cleaning","source":"website form","consent":true}'
+```
+
+## Next steps
+
+1. Google Calendar sync (mirror bookings, and respect the client's existing appointments)
+2. Owner dashboard (calls, recordings, transcripts, ROI)
+3. Postgres instead of SQLite once you have more than one client in production
+4. Per-client voice, greeting and language defaults
+
+Outbound here is for callbacks to people who asked to be contacted. Before any cold calling, check TRAI's telemarketing rules (DLT registration, DND scrubbing, registered number series). Always tell callers the call may be recorded.

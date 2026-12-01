@@ -35,6 +35,10 @@ class ClientConfig:
     never_say: list[str] = field(default_factory=list)
     human_transfer_number: str = ""
     owner_whatsapp: str = ""
+    # Outbound calls only happen inside this window (local time) on these days.
+    outbound_hours: list[str] = field(default_factory=lambda: ["10:00", "19:00"])
+    outbound_days: list[str] = field(default_factory=lambda: ["mon", "tue", "wed", "thu", "fri", "sat"])
+    max_followup_attempts: int = 4
 
     def service(self, name: str) -> Service | None:
         name = name.strip().lower()
