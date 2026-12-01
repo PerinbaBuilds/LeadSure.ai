@@ -1,0 +1,6 @@
+livekit-agents[openai,deepgram,cartesia,silero]~=1.9
+livekit-plugins-sarvam~=1.9
+livekit-plugins-noise-cancellation~=0.3
+httpx>=0.27
+python-dotenv>=1.0
+pytest>=8

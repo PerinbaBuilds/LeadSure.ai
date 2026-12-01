@@ -1,0 +1,35 @@
+{
+  "client_id": "demo_clinic",
+  "business_name": "Smile Care Dental Clinic",
+  "agent_name": "Priya",
+  "city": "Chennai",
+  "timezone": "Asia/Kolkata",
+  "languages": ["English", "Hindi", "Tamil"],
+  "greeting": "Hello! Smile Care Dental Clinic, this is Priya. How can I help you today?",
+  "address": "12, 2nd Main Road, Velachery, Chennai",
+  "hours": {
+    "mon": ["10:00", "19:00"],
+    "tue": ["10:00", "19:00"],
+    "wed": ["10:00", "19:00"],
+    "thu": ["10:00", "19:00"],
+    "fri": ["10:00", "19:00"],
+    "sat": ["10:00", "14:00"],
+    "sun": null
+  },
+  "slot_minutes": 30,
+  "booking_window_days": 14,
+  "services": [
+    {"name": "Consultation", "price": "₹500", "duration_min": 30},
+    {"name": "Teeth cleaning", "price": "₹1,500", "duration_min": 30},
+    {"name": "Root canal (first sitting)", "price": "from ₹4,500", "duration_min": 60},
+    {"name": "Teeth whitening", "price": "₹8,000", "duration_min": 60}
+  ],
+  "faqs": [
+    {"q": "Parking", "a": "Free parking is available in front of the clinic."},
+    {"q": "Payment", "a": "UPI, cards and cash are accepted."},
+    {"q": "Emergency", "a": "For severe pain or swelling, we keep two emergency slots every day."}
+  ],
+  "never_say": ["medical diagnoses", "discounts that are not listed", "prices that are not listed"],
+  "human_transfer_number": "+919800000000",
+  "owner_whatsapp": "+919800000000"
+}

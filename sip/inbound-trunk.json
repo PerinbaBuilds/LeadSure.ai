@@ -1,0 +1,7 @@
+{
+  "trunk": {
+    "name": "LeadSure inbound (demo clinic)",
+    "numbers": ["+91XXXXXXXXXX"],
+    "krisp_enabled": true
+  }
+}

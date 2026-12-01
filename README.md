@@ -1,0 +1,94 @@
+# LeadSure.ai — v0 AI phone receptionist
+
+Answers every inbound call on the first ring, 24/7. It talks naturally in English, Hindi, Tamil and mixed speech, answers only from the client's real facts, captures the lead, books the appointment, confirms on WhatsApp, and hands off to a human when needed. After each call it writes a summary, lead score and QA grade, and alerts the owner about hot leads. A daily report goes to the owner's WhatsApp.
+
+## How it fits together
+
+```
+Caller ─► Indian number (Exotel/Plivo/Vobiz) ─SIP─► LiveKit Cloud ─► agent.py worker
+                                                                     │
+          STT: Deepgram nova-3 (multi) ─ backup: Sarvam               │
+          LLM: gpt-4.1-mini            ─ backup: gpt-4o-mini           │
+          TTS: Cartesia sonic-3        ─ backup: Sarvam bulbul         │
+                                                                     ▼
+          tools: save_lead · check_availability · book_appointment · request_callback
+                 transfer_to_human · end_call
+                                                                     ▼
+          SQLite (single source of truth) ─► WhatsApp (outbox + retry) ─► post-call analysis
+```
+
+| File | What it does |
+|---|---|
+| `agent.py` | The live call: persona, tools, provider fallbacks, silence handling, transfer |
+| `config/demo_clinic.json` | One client's facts: hours, services, prices, FAQs, transfer number. **The agent can only say what's in here.** Copy it for each new client. |
+| `leadsure/prompts.py` | Persona and hard rules (language mirroring, short turns, honest AI disclosure, no guessing) |
+| `leadsure/scheduling.py` | Real-hours slot engine: no past slots, no closed days, no double booking |
+| `leadsure/db.py` | Leads, bookings, calls, callbacks, outbox. Idempotent writes. |
+| `leadsure/whatsapp.py` | Meta Cloud API templates; failures are queued, never break a call |
+| `leadsure/postcall.py` | Summary, intent, hot/warm/cold score, QA score and flags, owner alert |
+| `scripts/daily_report.py` | Owner's daily WhatsApp report (run by cron) |
+| `scripts/outbox_worker.py` | Retries failed WhatsApp sends every minute |
+| `sip/*.json` | LiveKit inbound trunk and dispatch rule |
+| `tests/` | Slot rules, double-booking, idempotency, prompt facts, report |
+
+## Setup (about 1 hour)
+
+1. **Python 3.11+**
+   ```bash
+   python -m venv .venv && source .venv/bin/activate
+   pip install -r requirements.txt
+   python agent.py download-files      # turn detector + VAD models
+   cp .env.example .env                 # fill in the keys
+   ```
+2. **Accounts:** LiveKit Cloud (free tier to start), Deepgram, Sarvam, OpenAI, Cartesia. Put the keys in `.env`.
+3. **Test without a phone:**
+   ```bash
+   python agent.py console    # quickest: talk to Priya through your laptop mic
+   python agent.py dev        # or connect via the browser playground
+   ```
+   Open the LiveKit Agents Playground (agents-playground.livekit.io), connect to your project, and talk to Priya.
+4. **Connect a real phone number:**
+   - Buy an Indian number from a SIP provider that supports SIP trunking to LiveKit (Vobiz, Plivo, Exotel; check current India support with the provider).
+   - Point the provider's SIP trunk at your LiveKit SIP URI (LiveKit Cloud → Telephony).
+   - Put your number in `sip/inbound-trunk.json`, then:
+     ```bash
+     lk sip inbound create sip/inbound-trunk.json
+     lk sip dispatch create sip/dispatch-rule.json
+     ```
+   - Call the number. The worker running `python agent.py dev` or `start` picks up.
+5. **WhatsApp:** create a Meta WhatsApp Business app, get a token and phone number ID, and get three templates approved (`booking_confirmation` with 5 params, `owner_alert` with 3, `daily_report` with 2). Until then, messages queue in the `outbox` table.
+6. **Run the background jobs:**
+   ```bash
+   python -m scripts.outbox_worker &
+   # cron, 9 PM IST:  30 15 * * *  cd /path && .venv/bin/python -m scripts.daily_report
+   ```
+7. **Tests:** `pytest -q`
+
+## Error control built in
+
+| Failure | What happens |
+|---|---|
+| A speech, model or voice provider is slow or down | `FallbackAdapter` switches to the backup mid-call |
+| Bad date, unknown service, slot just taken | Tool explains the problem; the agent re-asks. A second failure makes it offer a human. |
+| Same booking sent twice (retry) | Idempotent: one booking, same reference |
+| WhatsApp API fails | Queued in `outbox`, retried up to 5 times |
+| Caller goes silent | Asks once if they're still there, then says goodbye and hangs up |
+| Caller asks for a person, is angry, or it's an emergency | Warm transfer to `human_transfer_number`; if that fails, a callback ticket |
+| Analysis model fails after the call | Transcript still saved; call marked `analysis_failed` |
+
+## Making it sound human (tuning checklist)
+
+- **Voice:** try 5–10 Cartesia and Sarvam voices and pick one warm, mid-pace Indian voice per client. Voice choice matters more than anything else.
+- **Latency:** deploy the worker in an Indian region (e.g. AWS Mumbai) close to LiveKit's India edge. Target under 800 ms from the caller stopping to the agent starting.
+- **Greeting:** `session.say()` plays the greeting instantly with no model delay. Keep it under 3 seconds.
+- **Weekly QA:** check calls with `qa_score < 7` or any `qa_flags`, fix `prompts.py` or the client config, and re-test.
+
+## Next steps (v1)
+
+1. Google Calendar sync (replace the local slot engine's source of truth, or mirror bookings into it)
+2. Outbound: 60-second callbacks for web and ad leads, plus follow-up sequences
+3. Owner dashboard (calls, recordings, transcripts, ROI)
+4. Postgres instead of SQLite once you have more than one client in production
+5. Per-client voice, greeting and language defaults
+
+Before outbound or cold calling, check TRAI's telemarketing rules (DLT registration and DND scrubbing). Always tell callers the call may be recorded.
