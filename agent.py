@@ -34,7 +34,7 @@ from livekit import api
 from livekit.agents.voice.amd import AMD, AMDCategory
 from livekit.plugins import cartesia, deepgram, noise_cancellation, openai, sarvam, silero
 
-from leadsure import db, followups, postcall, scheduling, whatsapp
+from leadsure import db, followups, gcal, postcall, scheduling, whatsapp
 from leadsure.config import ClientConfig, load_config
 from leadsure.prompts import build_instructions, build_outbound_instructions
 
@@ -63,6 +63,22 @@ def _fail(state: CallState, msg: str) -> str:
     if state.failures >= 2:
         return msg + " This has failed twice: apologise and offer to transfer to a team member now."
     return msg
+
+
+CALENDAR_DOWN = (
+    "The clinic calendar can't be checked right now. Don't promise a time: take their preferred "
+    "day and time, call request_callback with it, and say the team will confirm shortly."
+)
+
+
+async def _free_slots(s: CallState, day) -> list[str] | None:
+    """Slots free in LeadSure AND on the client's own calendar. None = calendar unreachable."""
+    try:
+        busy = await gcal.busy_intervals(s.cfg, *scheduling.day_bounds(s.cfg, day))
+    except Exception as e:  # noqa: BLE001
+        log.warning("calendar check failed: %s", e)
+        return None
+    return scheduling.free_slots(s.cfg, day, busy=busy)
 
 
 class Receptionist(Agent):
@@ -96,7 +112,9 @@ class Receptionist(Agent):
             day = scheduling.parse_day(date)
         except ValueError:
             return _fail(s, "Invalid date. Ask the caller to repeat the day.")
-        slots = scheduling.free_slots(s.cfg, day)
+        slots = await _free_slots(s, day)
+        if slots is None:
+            return _fail(s, CALENDAR_DOWN)
         if not slots:
             return f"No free slots on {day:%A %d %B} (closed, full, or outside the booking window). Offer another day."
         spoken = ", ".join(scheduling.spoken_time(t) for t in slots[:6])
@@ -122,7 +140,10 @@ class Receptionist(Agent):
             day = scheduling.parse_day(date)
         except ValueError:
             return _fail(s, "Invalid date format. Re-confirm the day with the caller.")
-        if time not in scheduling.free_slots(s.cfg, day):
+        slots = await _free_slots(s, day)
+        if slots is None:
+            return _fail(s, CALENDAR_DOWN)
+        if time not in slots:
             return _fail(s, "That time is not free. Call check_availability and offer other times.")
 
         s.lead_id = db.upsert_lead(s.cfg.client_id, s.phone or "unknown", name=name, need=svc.name)
@@ -134,6 +155,9 @@ class Receptionist(Agent):
             return _fail(s, "Someone just took that slot. Apologise and offer the next free times.")
         s.booking_ids.append(booking_id)
         s.outcome = "booked"
+        booking = db.get_booking(booking_id)
+        if booking:
+            await gcal.push_booking(s.cfg, booking)
 
         when = f"{day:%a %d %b}, {scheduling.spoken_time(time)}"
         if s.phone:

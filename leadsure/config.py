@@ -39,6 +39,8 @@ class ClientConfig:
     outbound_hours: list[str] = field(default_factory=lambda: ["10:00", "19:00"])
     outbound_days: list[str] = field(default_factory=lambda: ["mon", "tue", "wed", "thu", "fri", "sat"])
     max_followup_attempts: int = 4
+    # Optional: the clinic's Google Calendar, shared with the service account.
+    google_calendar_id: str = ""
 
     def service(self, name: str) -> Service | None:
         name = name.strip().lower()

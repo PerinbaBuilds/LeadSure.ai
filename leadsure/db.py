@@ -210,11 +210,11 @@ def enqueue(kind: str, payload: dict) -> str:
     return item_id
 
 
-def pending_outbox(limit: int = 50) -> list[dict]:
+def pending_outbox(kind: str, limit: int = 50) -> list[dict]:
     with connect() as c:
         rows = c.execute(
-            "SELECT * FROM outbox WHERE status='pending' AND attempts < 5 ORDER BY created_at LIMIT ?",
-            (limit,),
+            "SELECT * FROM outbox WHERE kind=? AND status='pending' AND attempts < 5 ORDER BY created_at LIMIT ?",
+            (kind, limit),
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -296,3 +296,14 @@ def has_booking(lead_id: str) -> bool:
         return c.execute(
             "SELECT 1 FROM bookings WHERE lead_id=? AND status='confirmed' LIMIT 1", (lead_id,)
         ).fetchone() is not None
+
+
+def get_booking(booking_id: str) -> dict | None:
+    """Booking joined with the lead's name and phone."""
+    with connect() as c:
+        row = c.execute(
+            "SELECT b.*, l.name AS name, l.phone AS phone FROM bookings b"
+            " LEFT JOIN leads l ON l.id = b.lead_id WHERE b.id=?",
+            (booking_id,),
+        ).fetchone()
+        return dict(row) if row else None
