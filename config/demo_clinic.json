@@ -34,6 +34,7 @@
   "outbound_days": ["mon", "tue", "wed", "thu", "fri", "sat"],
   "max_followup_attempts": 4,
   "google_calendar_id": "",
+  "avg_booking_value": 1500,
   "human_transfer_number": "+919800000000",
   "owner_whatsapp": "+919800000000"
 }

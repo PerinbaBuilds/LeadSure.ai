@@ -1,6 +1,7 @@
 """Lead intake webhook. Website forms, Meta lead ads (via Zapier/Make/n8n) or a CRM POST here.
 
 Run:  uvicorn server:app --host 0.0.0.0 --port 8080
+Owner dashboard: http://<host>:8080/dashboard  (token = DASHBOARD_TOKEN)
 
 POST /webhooks/lead
 Header: X-LeadSure-Key: <LEADSURE_WEBHOOK_KEY>
@@ -20,6 +21,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from leadsure import db, followups
+from leadsure.dashboard import router as dashboard_router
 from leadsure.config import load_config
 
 load_dotenv()
@@ -32,6 +34,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="LeadSure.ai intake", lifespan=lifespan)
+app.include_router(dashboard_router)
 PHONE_RE = re.compile(r"^\+[1-9]\d{9,14}$")
 
 
