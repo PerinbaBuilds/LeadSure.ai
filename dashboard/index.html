@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeadSure.ai — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  :root {
+    --ink: #0B1020; --ink-2: #4A4F5C; --ink-3: #6B7080; --paper: #F7F7F4; --card: #FFFFFF;
+    --line: #E4E3DD; --signal: #22C55E; --signal-text: #15803D; --signal-bg: #E8F8EE;
+    --warm: #B45309; --warm-bg: #FEF3E2; --cold-bg: #EEF0F4; --alert: #B91C1C; --alert-bg: #FDECEC;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; }
+  h1, h2, .num { font-family: "Space Grotesk", Inter, sans-serif; letter-spacing: -0.02em; }
+  h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+  button, select, input { font: inherit; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 22px; }
+  .brand p { margin: 0; color: var(--ink-2); font-size: 14px; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+  .seg button { border: 0; background: none; padding: 10px 14px; min-height: 44px; cursor: pointer; color: var(--ink-2); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .ghost { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 14px; min-height: 44px; cursor: pointer; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .kpi .label { font-size: 13px; color: var(--ink-2); }
+  .kpi .num { font-size: 34px; font-weight: 600; margin: 2px 0; }
+  .kpi .sub { font-size: 13px; color: var(--ink-3); }
+  .kpi.hero { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .kpi.hero .label, .kpi.hero .sub { color: #B9BECB; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 180px; padding-top: 8px; }
+  .day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; height: 100%; justify-content: flex-end; }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 100%; width: 100%; justify-content: center; }
+  .bar { width: 42%; max-width: 18px; border-radius: 4px 4px 0 0; min-height: 2px; }
+  .bar.calls { background: #C9CDD6; } .bar.book { background: var(--signal); }
+  .day small { font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink-2); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  ul.list li:first-child { border-top: 0; }
+  .who { font-weight: 500; } .meta { font-size: 13px; color: var(--ink-2); }
+  .empty { color: var(--ink-3); font-size: 14px; padding: 8px 0; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .hot { background: var(--signal-bg); color: var(--signal-text); }
+  .warm { background: var(--warm-bg); color: var(--warm); }
+  .cold { background: var(--cold-bg); color: var(--ink-2); }
+  .flag { background: var(--alert-bg); color: var(--alert); }
+  .done-btn { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 12px; min-height: 40px; cursor: pointer; }
+  a.call { color: var(--ink); font-weight: 500; }
+  .tablebox { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 13px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.row { cursor: pointer; } tr.row:hover td { background: #FAFAF7; }
+  tr.detail td { background: #FAFAF7; }
+  .transcript { margin-top: 10px; display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+  .transcript p { margin: 0; font-size: 14px; } .transcript b { font-weight: 600; }
+  .tabs { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .gate { max-width: 420px; margin: 12vh auto; }
+  .gate input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0 12px; min-height: 44px; }
+  .primary { background: var(--ink); color: #fff; border: 0; border-radius: 10px; padding: 12px 18px; min-height: 44px; cursor: pointer; width: 100%; }
+  .err { color: var(--alert); font-size: 13px; min-height: 18px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+
+<div id="gate" class="wrap gate" hidden>
+  <div class="card">
+    <div class="brand" style="margin-bottom: 12px">
+      <svg width="36" height="36" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 8 V34 H21" fill="none" stroke="#0B1020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 34 L38 11" fill="none" stroke="#22C55E" stroke-width="6" stroke-linecap="round"/></svg>
+      <h1>LeadSure.ai</h1>
+    </div>
+    <form id="gate-form">
+      <label for="token">Dashboard access code</label>
+      <input id="token" type="password" autocomplete="current-password" required>
+      <p class="err" id="gate-err" role="alert"></p>
+      <button class="primary" type="submit">Open dashboard</button>
+    </form>
+  </div>
+</div>
+
+<div id="app" class="wrap" hidden>
+  <header>
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 8 V34 H21" fill="none" stroke="#0B1020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 34 L38 11" fill="none" stroke="#22C55E" stroke-width="6" stroke-linecap="round"/></svg>
+      <div><h1 id="biz">Dashboard</h1><p id="sub">Your AI receptionist at work</p></div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Date range">
+        <button type="button" data-days="1">Today</button>
+        <button type="button" data-days="7" aria-pressed="true">7 days</button>
+        <button type="button" data-days="30">30 days</button>
+      </div>
+      <button class="ghost" type="button" id="logout">Sign out</button>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Key numbers">
+    <div class="card kpi hero"><div class="label">Estimated revenue captured</div><div class="num" id="k-rev">—</div><div class="sub" id="k-rev-sub"></div></div>
+    <div class="card kpi"><div class="label">Calls answered</div><div class="num" id="k-calls">—</div><div class="sub" id="k-calls-sub"></div></div>
+    <div class="card kpi"><div class="label">Bookings made</div><div class="num" id="k-book">—</div><div class="sub" id="k-book-sub"></div></div>
+    <div class="card kpi"><div class="label">Hot leads</div><div class="num" id="k-hot">—</div><div class="sub" id="k-hot-sub"></div></div>
+    <div class="card kpi"><div class="label">Call quality</div><div class="num" id="k-qa">—</div><div class="sub">Average AI grade out of 10</div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Calls and bookings per day</h2>
+      <div class="chart" id="chart" role="img" aria-label="Calls and bookings per day"></div>
+      <div class="legend"><span><i style="background:#C9CDD6"></i>Calls</span><span><i style="background:#22C55E"></i>Bookings</span></div>
+    </div>
+    <div class="card">
+      <h2>Call these people back</h2>
+      <ul class="list" id="callbacks"></ul>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Hot and warm leads not yet booked</h2>
+      <ul class="list" id="leads"></ul>
+    </div>
+    <div class="card">
+      <h2>Upcoming appointments</h2>
+      <ul class="list" id="bookings"></ul>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="tabs">
+      <h2 style="margin:0">Recent calls</h2>
+      <div class="seg" role="group" aria-label="Call filter">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="flagged">Needs review</button>
+      </div>
+    </div>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>When</th><th>Caller</th><th>Type</th><th>Reason</th><th>Lead</th><th>Outcome</th><th>Quality</th></tr></thead>
+        <tbody id="calls"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const state = { days: 7, filter: "all", token: localStorage.getItem("ls_token") || "" };
+const $ = (id) => document.getElementById(id);
+const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+const fmtTime = (iso) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const label = (s) => (s || "—").replace(/_/g, " ");
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k !== null && k !== undefined) n.append(k.nodeType ? k : String(k));
+  return n;
+}
+const badge = (score) => score ? el("span", { class: "badge " + score }, score) : "—";
+const empty = (msg) => el("li", { class: "empty" }, msg);
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { Authorization: "Bearer " + state.token } });
+  if (r.status === 401) { showGate("That access code didn't work."); throw new Error("unauthorised"); }
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+function showGate(msg = "") {
+  $("app").hidden = true; $("gate").hidden = false; $("gate-err").textContent = msg;
+}
+
+async function load() {
+  const [s, calls, leads, bookings, callbacks] = await Promise.all([
+    api(`/api/summary?days=${state.days}`),
+    api(`/api/calls?limit=30${state.filter === "flagged" ? "&flagged=true" : ""}`),
+    api("/api/leads"), api("/api/bookings"), api("/api/callbacks"),
+  ]);
+  $("gate").hidden = true; $("app").hidden = false;
+  $("biz").textContent = s.business;
+  $("sub").textContent = `${s.agent}, your AI receptionist`;
+  const range = state.days === 1 ? "today" : `last ${state.days} days`;
+  $("k-rev").textContent = inr(s.revenue_estimate);
+  $("k-rev-sub").textContent = `${s.bookings} bookings × ${inr(s.avg_booking_value)}, ${range}`;
+  $("k-calls").textContent = s.calls;
+  $("k-calls-sub").textContent = `${s.after_hours} after hours · ${s.outbound} callbacks made`;
+  $("k-book").textContent = s.bookings;
+  $("k-book-sub").textContent = s.calls ? `${Math.round((s.bookings / s.calls) * 100)}% of calls` : range;
+  $("k-hot").textContent = s.hot;
+  $("k-hot-sub").textContent = `${s.warm} warm · ${s.open_callbacks} waiting for callback`;
+  $("k-qa").textContent = s.avg_qa ?? "—";
+
+  const max = Math.max(1, ...s.series.map((d) => d.calls));
+  const chart = $("chart"); chart.replaceChildren();
+  const step = Math.ceil(s.series.length / 10);
+  s.series.forEach((d, i) => {
+    const day = new Date(d.date + "T00:00");
+    chart.append(el("div", { class: "day", title: `${d.date}: ${d.calls} calls, ${d.bookings} bookings` },
+      el("div", { class: "bars" },
+        el("div", { class: "bar calls", style: `height:${(d.calls / max) * 100}%` }),
+        el("div", { class: "bar book", style: `height:${(d.bookings / max) * 100}%` })),
+      el("small", {}, i % step === 0 ? day.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "")));
+  });
+
+  const cb = $("callbacks"); cb.replaceChildren();
+  if (!callbacks.length) cb.append(empty("Nobody is waiting. Nice."));
+  for (const c of callbacks) {
+    const done = el("button", { class: "done-btn", type: "button", onclick: async () => {
+      await api(`/api/callbacks/${c.id}/done`, { method: "POST" }); load();
+    } }, "Done");
+    cb.append(el("li", {}, el("div", {},
+      el("div", { class: "who" }, c.phone ? el("a", { class: "call", href: "tel:" + c.phone }, c.phone) : "Unknown number"),
+      el("div", { class: "meta" }, `${c.reason} · ${fmtTime(c.created)}`)), done));
+  }
+
+  const ld = $("leads"); ld.replaceChildren();
+  const open = leads.filter((l) => !l.booked && !l.do_not_call && (l.score === "hot" || l.score === "warm")).slice(0, 8);
+  if (!open.length) ld.append(empty("No open hot or warm leads."));
+  for (const l of open) {
+    ld.append(el("li", {}, el("div", {},
+      el("div", { class: "who" }, l.name || "Unknown", " · ", el("a", { class: "call", href: "tel:" + l.phone }, l.phone)),
+      el("div", { class: "meta" }, `${l.need || "—"} · ${l.source || "phone call"}`)), badge(l.score)));
+  }
+
+  const bk = $("bookings"); bk.replaceChildren();
+  if (!bookings.length) bk.append(empty("No upcoming appointments."));
+  for (const b of bookings.slice(0, 8)) {
+    bk.append(el("li", {}, el("div", {},
+      el("div", { class: "who" }, `${b.name || "Patient"} · ${b.service}`),
+      el("div", { class: "meta" }, `${fmtTime(b.starts_at)} · ${b.phone || ""}`)), el("span", { class: "meta" }, b.id)));
+  }
+
+  const tb = $("calls"); tb.replaceChildren();
+  if (!calls.length) tb.append(el("tr", {}, el("td", { colspan: "7", class: "empty" }, "No calls yet.")));
+  for (const c of calls) {
+    const detail = el("tr", { class: "detail", hidden: "" }, el("td", { colspan: "7" },
+      el("div", {}, el("b", {}, "Summary: "), c.summary || "Not available."),
+      c.qa_flags.length ? el("div", { class: "meta", style: "margin-top:6px" }, "Review notes: " + c.qa_flags.join(", ")) : null,
+      el("div", { class: "transcript" }, ...c.transcript.map((t) => el("p", {}, el("b", {}, t.who + ": "), t.text)))));
+    const row = el("tr", { class: "row", tabindex: "0", "aria-expanded": "false" },
+      el("td", {}, fmtTime(c.when), c.after_hours ? el("div", { class: "meta" }, "after hours") : null),
+      el("td", {}, c.name || "Unknown", el("div", { class: "meta" }, c.phone || "")),
+      el("td", {}, c.direction === "outbound" ? "Callback" : "Incoming"),
+      el("td", {}, label(c.intent)),
+      el("td", {}, badge(c.score)),
+      el("td", {}, label(c.outcome)),
+      el("td", {}, c.qa_score ? (c.qa_score < 7 ? el("span", { class: "badge flag" }, c.qa_score + "/10") : c.qa_score + "/10") : "—"));
+    const toggle = () => { detail.hidden = !detail.hidden; row.setAttribute("aria-expanded", String(!detail.hidden)); };
+    row.addEventListener("click", toggle);
+    row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    tb.append(row, detail);
+  }
+}
+
+document.querySelectorAll("[data-days]").forEach((b) => b.addEventListener("click", () => {
+  state.days = Number(b.dataset.days);
+  document.querySelectorAll("[data-days]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  load();
+}));
+document.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => {
+  state.filter = b.dataset.filter;
+  document.querySelectorAll("[data-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  load();
+}));
+$("gate-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  state.token = $("token").value.trim();
+  try { localStorage.setItem("ls_token", state.token); } catch {}
+  load().catch(() => {});
+});
+$("logout").addEventListener("click", () => {
+  try { localStorage.removeItem("ls_token"); } catch {}
+  state.token = ""; showGate();
+});
+
+if (state.token) load().catch(() => {}); else showGate();
+setInterval(() => { if (!$("app").hidden) load().catch(() => {}); }, 60000);
+</script>
+</body>
+</html>

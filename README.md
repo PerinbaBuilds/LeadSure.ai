@@ -29,6 +29,7 @@ Caller ─► Indian number (Exotel/Plivo/Vobiz) ─SIP─► LiveKit Cloud ─�
 | `scripts/daily_report.py` | Owner's daily WhatsApp report (run by cron) |
 | `scripts/outbox_worker.py` | Retries failed WhatsApp sends and calendar events every minute |
 | `leadsure/gcal.py` | Google Calendar: busy times + booking mirror |
+| `leadsure/dashboard.py`, `dashboard/index.html` | Owner dashboard (API + page) |
 | `sip/*.json` | LiveKit inbound trunk and dispatch rule |
 | `tests/` | Slot rules, double-booking, idempotency, prompt facts, report |
 
@@ -142,7 +143,8 @@ When a client uses Google Calendar, the agent only offers times that are free in
 ## Next steps
 
 1. Owner dashboard (calls, recordings, transcripts, ROI)
-2. Postgres instead of SQLite once you have more than one client in production
-3. Per-client voice, greeting and language defaults
+1. Postgres instead of SQLite once you have more than one client in production
+2. Per-client voice, greeting and language defaults
+3. Call recordings in the dashboard (LiveKit egress to cloud storage)
 
 Outbound here is for callbacks to people who asked to be contacted. Before any cold calling, check TRAI's telemarketing rules (DLT registration, DND scrubbing, registered number series). Always tell callers the call may be recorded.

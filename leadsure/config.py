@@ -41,6 +41,8 @@ class ClientConfig:
     max_followup_attempts: int = 4
     # Optional: the clinic's Google Calendar, shared with the service account.
     google_calendar_id: str = ""
+    # Average value of one booking (₹), used for the dashboard's revenue estimate.
+    avg_booking_value: int = 0
 
     def service(self, name: str) -> Service | None:
         name = name.strip().lower()
