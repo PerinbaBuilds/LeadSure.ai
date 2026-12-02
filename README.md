@@ -27,7 +27,8 @@ Caller ─► Indian number (Exotel/Plivo/Vobiz) ─SIP─► LiveKit Cloud ─�
 | `leadsure/whatsapp.py` | Meta Cloud API templates; failures are queued, never break a call |
 | `leadsure/postcall.py` | Summary, intent, hot/warm/cold score, QA score and flags, owner alert |
 | `scripts/daily_report.py` | Owner's daily WhatsApp report (run by cron) |
-| `scripts/outbox_worker.py` | Retries failed WhatsApp sends every minute |
+| `scripts/outbox_worker.py` | Retries failed WhatsApp sends and calendar events every minute |
+| `leadsure/gcal.py` | Google Calendar: busy times + booking mirror |
 | `sip/*.json` | LiveKit inbound trunk and dispatch rule |
 | `tests/` | Slot rules, double-booking, idempotency, prompt facts, report |
 
@@ -118,11 +119,30 @@ curl -X POST localhost:8080/webhooks/lead -H "X-LeadSure-Key: $LEADSURE_WEBHOOK_
   -d '{"phone":"+919812345678","name":"Ravi","need":"Teeth cleaning","source":"website form","consent":true}'
 ```
 
+## Google Calendar sync
+
+When a client uses Google Calendar, the agent only offers times that are free in **both** LeadSure and their calendar, and every booking appears in their calendar instantly.
+
+| Behaviour | Detail |
+|---|---|
+| Availability | Existing calendar events block any slot they overlap |
+| New booking | Added to the client's calendar with service, name, phone and reference |
+| Retries | Same booking pushed twice = one event (fixed event ID). If Google is down, the event is queued and `outbox_worker` retries it. |
+| Calendar unreachable during a call | The agent doesn't guess. It takes the preferred time, creates a callback ticket, and says the team will confirm. |
+| No calendar configured | Works exactly as before, using LeadSure's own bookings |
+
+**Setup (once):**
+1. Google Cloud Console → create a project → enable **Google Calendar API**.
+2. IAM → Service accounts → create one → Keys → add a JSON key. Save it outside the repo and set `GOOGLE_SERVICE_ACCOUNT_FILE` to its path.
+
+**Per client:**
+1. The client opens their Google Calendar → Settings → *Share with specific people* → adds the service account's email with **Make changes to events**.
+2. Copy the *Calendar ID* (Settings → Integrate calendar) into their config as `google_calendar_id`.
+
 ## Next steps
 
-1. Google Calendar sync (mirror bookings, and respect the client's existing appointments)
-2. Owner dashboard (calls, recordings, transcripts, ROI)
-3. Postgres instead of SQLite once you have more than one client in production
-4. Per-client voice, greeting and language defaults
+1. Owner dashboard (calls, recordings, transcripts, ROI)
+2. Postgres instead of SQLite once you have more than one client in production
+3. Per-client voice, greeting and language defaults
 
 Outbound here is for callbacks to people who asked to be contacted. Before any cold calling, check TRAI's telemarketing rules (DLT registration, DND scrubbing, registered number series). Always tell callers the call may be recorded.

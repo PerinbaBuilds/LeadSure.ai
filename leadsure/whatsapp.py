@@ -67,7 +67,7 @@ async def send_template(phone: str, template: str, params: list[str], lang: str 
 
 async def flush_outbox() -> int:
     sent = 0
-    for item in db.pending_outbox():
+    for item in db.pending_outbox(kind="whatsapp"):
         try:
             import json
 
