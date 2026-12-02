@@ -8,8 +8,8 @@ Answers every inbound call on the first ring, 24/7. It talks naturally in Englis
 Caller ─► Indian number (Exotel/Plivo/Vobiz) ─SIP─► LiveKit Cloud ─► agent.py worker
                                                                      │
           STT: Deepgram nova-3 (multi) ─ backup: Sarvam               │
-          LLM: gpt-4.1-mini            ─ backup: gpt-4o-mini           │
-          TTS: Cartesia sonic-3        ─ backup: Sarvam bulbul         │
+          LLM: Gemini Flash-Lite (free) ─ backup: Gemini Flash        │
+          TTS: Sarvam Bulbul (Indian)   ─ backup: Deepgram Aura       │
                                                                      ▼
           tools: save_lead · check_availability · book_appointment · request_callback
                  transfer_to_human · end_call
@@ -42,7 +42,7 @@ Caller ─► Indian number (Exotel/Plivo/Vobiz) ─SIP─► LiveKit Cloud ─�
    python agent.py download-files      # turn detector + VAD models
    cp .env.example .env                 # fill in the keys
    ```
-2. **Accounts:** LiveKit Cloud (free tier to start), Deepgram, Sarvam, OpenAI, Cartesia. Put the keys in `.env`.
+2. **Keys (all free, no card):** LiveKit Cloud (Build plan), Google AI Studio (Gemini), Deepgram, Sarvam. Put them in `.env`. OpenAI and Cartesia are optional paid upgrades, picked up automatically if their keys are set.
 3. **Test without a phone:**
    ```bash
    python agent.py console    # quickest: talk to Priya through your laptop mic

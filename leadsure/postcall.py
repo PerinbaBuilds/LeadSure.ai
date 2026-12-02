@@ -8,7 +8,7 @@ import os
 
 from openai import AsyncOpenAI
 
-from . import db, whatsapp
+from . import db, providers, whatsapp
 from .config import ClientConfig
 
 log = logging.getLogger("leadsure.postcall")
@@ -46,9 +46,10 @@ async def analyse_call(cfg: ClientConfig, call_id: str, phone: str | None, histo
         db.finish_call(call_id, outcome="dropped", transcript=history)
         return {}
     try:
-        client = AsyncOpenAI()
+        backend = providers.analysis_backend()
+        client = AsyncOpenAI(api_key=backend.get("api_key"), base_url=backend.get("base_url"))
         resp = await client.chat.completions.create(
-            model=os.getenv("ANALYSIS_MODEL", "gpt-4.1-mini"),
+            model=backend["model"],
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": ANALYSIS_PROMPT},

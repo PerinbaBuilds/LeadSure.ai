@@ -25,16 +25,13 @@ from livekit.agents import (
     function_tool,
     get_job_context,
     inference,
-    llm,
     room_io,
-    stt,
-    tts,
 )
 from livekit import api
 from livekit.agents.voice.amd import AMD, AMDCategory
-from livekit.plugins import cartesia, deepgram, noise_cancellation, openai, sarvam, silero
+from livekit.plugins import noise_cancellation, silero
 
-from leadsure import db, followups, gcal, postcall, scheduling, whatsapp
+from leadsure import db, followups, gcal, postcall, providers, scheduling, whatsapp
 from leadsure.config import ClientConfig, load_config
 from leadsure.prompts import build_instructions, build_outbound_instructions
 
@@ -263,25 +260,10 @@ class OutboundCaller(Receptionist):
 
 def build_session(cfg: ClientConfig, state: CallState) -> AgentSession:
     # Every stage has a backup provider: if one is slow or down, the call continues.
-    speech_to_text = stt.FallbackAdapter(
-        [
-            deepgram.STT(model="nova-3", language="multi", keyterm=[cfg.business_name]),
-            sarvam.STT(language=os.getenv("SARVAM_STT_LANG", "en-IN")),
-        ]
-    )
-    brain = llm.FallbackAdapter(
-        [
-            openai.LLM(model=os.getenv("LLM_PRIMARY", "gpt-4.1-mini"), temperature=0.4),
-            openai.LLM(model=os.getenv("LLM_BACKUP", "gpt-4o-mini"), temperature=0.4),
-        ],
-        attempt_timeout=4.0,
-    )
-    voice = tts.FallbackAdapter(
-        [
-            cartesia.TTS(model="sonic-3", language=os.getenv("TTS_LANG", "hi"), voice=os.getenv("CARTESIA_VOICE_ID"), word_timestamps=False),
-            sarvam.TTS(target_language_code=os.getenv("SARVAM_TTS_LANG", "en-IN"), speaker=os.getenv("SARVAM_SPEAKER")),
-        ]
-    )
+    # Providers come from whichever keys are in .env (free tier by default); each has a backup when possible.
+    speech_to_text = providers.build_stt(cfg.business_name)
+    brain = providers.build_llm()
+    voice = providers.build_tts()
     return AgentSession[CallState](
         userdata=state,
         stt=speech_to_text,
